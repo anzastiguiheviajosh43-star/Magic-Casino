@@ -1018,7 +1018,7 @@ function cardsHTML(key,cards,o){
     if(at>t){ UI.wake = UI.wake ? Math.min(UI.wake,at) : at; h+=`<div class="slot ghost${o.sm?" sm":""}"></div>`; return; } // aún no sale: lugar vacío
     const anim = t-at<520 ? ` new" style="--d:${((at-t)/1000).toFixed(2)}s` : "";
     if(hidden) h+=`<div class="card back${cls}${anim}"></div>`;
-    else { const r=c[0]==="T"?"10":c[0], s=c[1]; h+=`<div class="card${s==="H"||s==="D"?" r":""}${cls}${anim}"><span class="rk">${r}</span><span class="st">${SUITCH[s]}</span></div>`; }
+    else { const r=c[0]==="T"?"10":c[0], s=c[1]; h+=`<div class="card c4 s${s}${s==="H"||s==="D"?" r":""}${cls}${anim}" data-st="${SUITCH[s]}"><span class="ix">${SUITCH[s]}${r}</span><span class="rk">${r}</span></div>`; }
   });
   if(o.ord) UI.qn += (o.span!==undefined ? o.span : cards.length);
   for(let i=cards.length;i<(o.slots||0);i++) h+=`<div class="slot"></div>`;
@@ -1566,12 +1566,12 @@ initCaps();
 // Cada quien escribe su última reacción en mesas/<código>/react/<jugador>; los demás la ven como globito sobre su lugar.
 // Stickers dibujados (SVG) para no depender de los emojis del cel
 const RSVG={
-  jaja:`<img class="rimg" src="r-jaja.png" alt="">`,
+  jaja:`<img class="rimg" src="r-jaja.png" alt="" decoding="sync">`,
   bluff:`<svg viewBox="0 0 48 48"><rect x="7" y="9" width="21" height="30" rx="3" transform="rotate(-14 17 24)" fill="#f1ede2" stroke="#1d2b4a" stroke-width="2"/><rect x="20" y="9" width="21" height="30" rx="3" transform="rotate(10 30 24)" fill="#2c4a8a" stroke="#1d2b4a" stroke-width="2"/><path d="M24 15l3 3-3 3-3-3zM33 25l3 3-3 3-3-3zM27 33l3 3-3 3-3-3z" fill="#f2c14e" transform="rotate(10 30 24)"/><path d="M8 28h32" stroke="#111" stroke-width="5" stroke-linecap="round"/><rect x="9" y="25" width="12" height="7" rx="3" fill="#111"/><rect x="27" y="25" width="12" height="7" rx="3" fill="#111"/><path d="M12 27l3-1" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>`,
-  ctm:`<img class="rimg" src="r-ctm.png" alt="">`,
-  dealer:`<img class="rimg" src="r-dealer.png" alt="">`,
-  faah:`<img class="rimg" src="r-faah.png" alt="">`,
-  ride:`<img class="rimg" src="r-ride.png" alt="">`
+  ctm:`<img class="rimg" src="r-ctm.png" alt="" decoding="sync">`,
+  dealer:`<img class="rimg" src="r-dealer.png" alt="" decoding="sync">`,
+  faah:`<img class="rimg" src="r-faah.png" alt="" decoding="sync">`,
+  ride:`<img class="rimg" src="r-ride.png" alt="" decoding="sync">`
 };
 const REACTS=[
   {s:"jaja",    t:"JAJAJA",     c:"#f2c14e", k:"burla"},
@@ -2162,7 +2162,7 @@ window.L2={chipURL,betChip,betChipURL,syncChip,paintIcons,repaintAll};
   const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; };
   const deck=n=>{ const d=[]; for(let k=0;k<(n||1);k++) for(const s of SUITS) for(const r of RANKS) d.push(r+s); return shuffle(d); };
   const cH=(c,o)=>{ o=o||{}; if(c==="??") return `<div class="card back${o.sm?" sm":""}"></div>`; const r=c[0]==="T"?"10":c[0], s=c[1];
-    return `<div class="card${s==="H"||s==="D"?" r":""}${o.sm?" sm":""}${o.dim?" dim":""}${o.hl?" eschl":""}"><span class="rk">${r}</span><span class="st">${SUITCH[s]}</span></div>`; };
+    return `<div class="card c4 s${s}${s==="H"||s==="D"?" r":""}${o.sm?" sm":""}${o.dim?" dim":""}${o.hl?" eschl":""}" data-st="${SUITCH[s]}"><span class="ix">${SUITCH[s]}${r}</span><span class="rk">${r}</span></div>`; };
   const cTxt=c=>(c[0]==="T"?"10":c[0])+SUITCH[c[1]];
   // ---- progreso guardado en este cel
   let ES={bj:{ok:0,n:0,best:0},dr:{ok:0,n:0,streak:0,best:0},pk:{ok:0,n:0},pq:{ok:0,n:0},bq:{ok:0,n:0},rq:{ok:0,n:0}};
@@ -2740,7 +2740,7 @@ window.L2={chipURL,betChip,betChipURL,syncChip,paintIcons,repaintAll};
   }catch(e){} };
 
   // stickers: precargar y sin filtros apilados (en iPhone a veces no se pintaba la imagen)
-  ["r-jaja.png","r-ctm.png","r-dealer.png","r-faah.png","r-ride.png"].forEach(s=>{ const i=new Image(); i.src=s; if(i.decode) i.decode().catch(()=>{}); });
+  window.__RIMG=["r-jaja.png","r-ctm.png","r-dealer.png","r-faah.png","r-ride.png"].map(s=>{ const i=new Image(); i.decoding="sync"; i.src=s; if(i.decode) i.decode().catch(()=>{}); return i; });   // se quedan en memoria para que salgan al instante
 })();
 
 // ================= v3.2 · sonidos mágicos sin eco (ganar y stickers) + fichas =================
