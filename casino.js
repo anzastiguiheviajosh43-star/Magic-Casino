@@ -272,7 +272,9 @@ function handName(ev){
   return HNAME[ev[0]];
 }
 const BOTS = [["bot-1","Lupe"],["bot-2","Toño"],["bot-3","Chayo"],["bot-4","Memo"],["bot-5","Rocío"],["bot-6","Don Pancho"],
-  ["bot-7","Kike"],["bot-8","La Güera"],["bot-9","Chucho"],["bot-10","Paty"],["bot-11","El Profe"]];
+  ["bot-7","Kike"],["bot-8","La Güera"],["bot-9","Chucho"],["bot-10","Paty"],["bot-11","El Profe"],
+  ["bot-12","El Mago"],["bot-13","La Bestia"],["bot-14","El Charro"],["bot-15","El Checo"],["bot-16","La Solver"],["bot-17","El Tiburón"]];
+const PROS = {"bot-12":"Adrián Mateos","bot-13":"Papo","bot-14":"JC Alvarado","bot-15":"Martin Kabrhel","bot-16":"un solver (juego teórico)","bot-17":"los regulares que explotan errores"};
 const PK = {
   blinds(T){ const bb=Math.max(2, Math.round(T.buyIn/200)*2); return {bb, sb:bb/2}; },
   init(T){ const b=PK.blinds(T); return {phase:"wait",hand:0,deck:"",board:[],btn:null,ps:{},toAct:null,cur:0,minR:b.bb,bb:b.bb,sb:b.sb,k:0,pots:null,show:false,last:{},ev:{}}; },
@@ -290,6 +292,7 @@ const PK = {
     g.hand++; g.shoe=newShoe(1); g.board=[]; g.pots=null; g.show=false; g.last={}; g.ev={}; g.won={}; delete g.nextAt;
     g.btn = list.includes(g.btn) ? PK.nextOf(list,g.btn) : (g.btn && T.order.includes(g.btn) ? (list.find(id=>T.order.indexOf(id)>T.order.indexOf(g.btn))||list[0]) : list[0]);
     g.ps={}; list.forEach(id=>g.ps[id]={hole:[],bet:0,tot:0,fold:false,allin:false,acted:false});
+    g.nrp=0; g.pfa=null; T.pks=T.pks||{}; list.forEach(id=>{ const st=T.pks[id]||(T.pks[id]={h:0,vp:0,pf:0,b:0,c:0,f:0,fb:0}); st.h++; });
     const sbId = list.length===2 ? g.btn : PK.nextOf(list,g.btn);
     const bbId = PK.nextOf(list,sbId);
     PK.post(T,sbId,g.sb); PK.post(T,bbId,g.bb);
@@ -334,6 +337,11 @@ const PK = {
       default: return false;
     }
     s.acted=true; g.last[uid]=txt;
+    { const st=(T.pks=T.pks||{})[uid]||(T.pks[uid]={h:1,vp:0,pf:0,b:0,c:0,f:0,fb:0});   // lo que los bots pro recuerdan de cada quien
+      if(toCall>0){ st.fb++; if(m==="fold") st.f++; }
+      if(m==="raise"){ st.b++; s.ag=(s.ag||0)+1; if(g.phase==="pre"){ g.nrp=(g.nrp||0)+1; g.pfa=uid; s.pr=(s.pr||0)+1; if(!s.pfc){ s.pfc=1; st.pf++; } } }
+      else if(m==="call" && toCall>0) st.c++;
+      if(g.phase==="pre" && (m==="raise"||(m==="call"&&toCall>0)) && !s.vpc){ s.vpc=1; st.vp++; } }
     PK.advance(T,false,uid);
     return true;
   },
@@ -398,6 +406,7 @@ const PK = {
     const g=T.g, s=g.ps[id], p=T.players[id];
     if(p.claim) return {m: g.cur-s.bet>0 ? "fold" : "check"};  // alguien va a tomar su lugar
     const sty=BOTSTYLE[id]||BOTSTYLE["bot-1"];
+    if(sty.pro){ try{ return PRO.decide(T,id,sty); }catch(e){ return {m: g.cur-s.bet>0 ? "fold" : "check"}; } }
     if(!s.mode){                                                // humor de esta mano
       if(p.lastChips!==undefined && p.lastChips-p.chips > T.buyIn*0.4 && Math.random()<sty.tiltP) p.tilt=1+Math.floor(Math.random()*2);
       p.lastChips=p.chips;
@@ -461,7 +470,14 @@ const BOTSTYLE={
   "bot-8":{tight:0.04,  aggr:0.45, bluff:0.08, slow:0.55, tiltP:0.25, modes:[["normal",0.5],["seguro",0.3],["agresivo",0.2]]},    // La Güera: la tramposa, se hace la débil con manos buenas
   "bot-9":{tight:0.15,  aggr:0.20, bluff:0.01, slow:0.05, tiltP:0.15, modes:[["seguro",0.7],["normal",0.3]]},                     // Chucho: el nervioso, sólo juega cartas muy buenas
   "bot-10":{tight:-0.02,aggr:0.60, bluff:0.12, slow:0.25, tiltP:0.5, modes:[["seguro",0.33],["normal",0.34],["agresivo",0.33]]},   // Paty: la impredecible, cambia de estilo a cada rato
-  "bot-11":{tight:-0.03,aggr:0.95, bluff:0.20, slow:0.08, tiltP:0.4, modes:[["agresivo",0.6],["normal",0.3],["seguro",0.1]]}      // El Profe: el maniático, sube y sube
+  "bot-11":{tight:-0.03,aggr:0.95, bluff:0.20, slow:0.08, tiltP:0.4, modes:[["agresivo",0.6],["normal",0.3],["seguro",0.1]]},     // El Profe: el maniático, sube y sube
+  // PROS (nivel alto, para practicar): juegan con rangos por posición, probabilidades reales y se adaptan a ti
+  "bot-12":{pro:1, loose:1.05, b3:0.9, cb:0.62, bluff:1.0, trap:0.15, over:0.25, aggr:0.8, adapt:1.0, tight:0.00},   // El Mago: equilibrado y sólido, casi no comete errores (estilo Mateos)
+  "bot-13":{pro:1, loose:1.35, b3:1.5, cb:0.78, bluff:1.4, trap:0.08, over:0.40, aggr:1.0, adapt:0.9, tight:-0.02, big:1.15}, // La Bestia: presión constante, 3-bets y apuestas grandes (estilo Papo)
+  "bot-14":{pro:1, loose:0.92, b3:0.6, cb:0.58, bluff:0.7, trap:0.22, over:0.15, aggr:0.7, adapt:1.2, tight:0.02},   // El Charro: veterano paciente, cobra caro sus manos buenas (estilo JC Alvarado)
+  "bot-15":{pro:1, loose:1.5, b3:1.8, cb:0.85, bluff:1.7, trap:0.05, over:0.60, aggr:1.0, adapt:0.6, tight:-0.03, big:1.3}, // El Checo: hiperagresivo, overbets y mucho bluff (estilo Kabrhel)
+  "bot-16":{pro:1, loose:1.0, b3:1.0, cb:0.5, bluff:1.0, trap:0.2, over:0.3, aggr:0.85, adapt:0.2, tight:0.00},      // La Solver: balanceada, difícil de leer
+  "bot-17":{pro:1, loose:1.1, b3:1.0, cb:0.65, bluff:1.0, trap:0.15, over:0.3, aggr:0.85, adapt:2.0, tight:0.00}      // El Tiburón: estudia cómo juegas y te ataca donde fallas
 };
 const BOTMODE={seguro:{t:0.10,b:0.3,a:0.6}, normal:{t:0,b:1,a:1}, agresivo:{t:-0.06,b:1.6,a:1.35}};
 
@@ -552,12 +568,12 @@ function switchGame(T,game){
   if(T.game==="pk" && game!=="pk"){ T.order=T.order.filter(id=>!(T.players[id]&&T.players[id].bot)); BOTS.forEach(([id])=>delete T.players[id]); }
   T.game=game; T.g=initGame(T,game); addLog(T,`Ahora se juega ${GNAME[game]}`); return true;
 }
-function addBot(T){
+function addBot(T,pro){
   if(T.game!=="pk"||!PK.idle(T)||seatsUsed(T)>=MAXT) return false;
-  const libres=BOTS.filter(([id])=>!T.players[id]||T.players[id].out); if(!libres.length) return false;
+  const libres=BOTS.filter(([id])=>(!T.players[id]||T.players[id].out) && !!PROS[id]===!!pro); if(!libres.length) return false;
   const b=libres[Math.floor(Math.random()*libres.length)];   // cualquiera de los que no están sentados
   T.players[b[0]]={name:"Bot "+b[1],chips:T.buyIn,seat:freeSeat(T,true),rebuys:0,bot:true};
-  if(!T.order.includes(b[0])) T.order.push(b[0]); sortOrder(T); addLog(T,`Se sentó Bot ${b[1]}`); return true;
+  if(!T.order.includes(b[0])) T.order.push(b[0]); sortOrder(T); addLog(T, PROS[b[0]] ? `Se sentó ${b[1]} (pro · juega al estilo de ${PROS[b[0]]})` : `Se sentó Bot ${b[1]}`); return true;
 }
 function removeBot(T){
   if(T.game!=="pk"||!PK.idle(T)) return false;
@@ -1178,7 +1194,7 @@ function renderSeats(){
     if(id===ST.uid && pst.paid && pst.k && pay>0 && pst.since<2600 && UI.coinKey!==pst.k){ UI.coinKey=pst.k; coins(pay); if(window.PUSH) PUSH.rankSoon(); }
     const tags=[];
     if(id===ST.uid) tags.push("<b>tú</b>");
-    if(p.bot) tags.push("bot");
+    if(p.bot) tags.push(PROS[id]?"pro":"bot");
     if(away) tags.push("fuera");
     if(g.phase==="bet" && g.bets){ const b=sumObj(g.bets[id]); if(b) tags.push(fmtK(b)); if(g.ready[id]) tags.push("✓ listo"); }
     if(T.game==="pk" && g.ps && g.ps[id]){ if(g.btn===id) tags.push("D"); if(g.ps[id].fold) tags.push("fuera de la mano"); else if(g.ps[id].allin) tags.push("all-in"); }
@@ -1245,8 +1261,10 @@ function renderHostbar(){
     const turnId = T.game==="bj" ? (g.phase==="play"&&g.turn&&g.turn.id) : T.game==="pk" ? g.toAct : null;
     if(turnId && turnId!==ST.uid && !(T.players[turnId]||{}).bot && now()-(g.turnAt||0)>15000) b.push(`<button class="btn sm" data-act="skip">Saltar turno de ${esc(pname(T,turnId))}</button>`);
     if(T.game==="pk" && PK.idle(T)){
-      if(seatsUsed(T)<MAXT && seated(T).filter(id=>T.players[id].bot).length<BOTS.length){ b.push(`<button class="btn sm" data-act="addbot">+ Bot</button>`); if(MAXT-seatsUsed(T)>1) b.push(`<button class="btn sm" data-act="fillbots">Llenar con bots</button>`); }
-      if(seated(T).some(id=>T.players[id].bot)) b.push(`<button class="btn sm" data-act="rmbot">− Bot</button>`);
+      const bb=[];   // botones de bots en su propia fila
+      if(seatsUsed(T)<MAXT){ bb.push(`<button class="btn sm" data-act="addbot">+ Bot</button>`,`<button class="btn sm" data-act="addpro">+ Pro</button>`); if(MAXT-seatsUsed(T)>1) bb.push(`<button class="btn sm" data-act="fillbots">Llenar bots</button>`,`<button class="btn sm" data-act="fillpros">Llenar pros</button>`); }
+      if(seated(T).some(id=>T.players[id].bot)) bb.push(`<button class="btn sm" data-act="rmbot" aria-label="Quitar un bot">− Bot</button>`);
+      if(bb.length) b.push(`<div class="botrow">${bb.join("")}</div>`);
     }
   }
   $("hostbar").html= b.length ? `<span class="lbl">Mesa</span>${b.join("")}` : "";
@@ -1470,7 +1488,7 @@ function renderPk(T,g){
   if(g.phase==="wait"){
     const n=seated(T).filter(id=>T.players[id].chips>0).length;
     $("controls").html= (p.chips<10?`<button class="btn go" data-act="rebuy">Recomprar ${fmt(T.buyIn)}</button>`:"")+
-      (n>=2?`<button class="btn go" data-act="pkstart">Repartir mano</button>`:`<div class="help">Se necesitan <b>2 jugadores</b>. Agrega bots con <b>+ Bot</b> o invita a tus amigos con el código ${esc(T.code)}.</div>`);
+      (n>=2?`<button class="btn go" data-act="pkstart">Repartir mano</button>`:`<div class="help">Se necesitan <b>2 jugadores</b>. Agrega bots con <b>+ Bot</b>, practica contra los <b>+ Pro</b> o invita a tus amigos con el código ${esc(T.code)}.</div>`);
     return;
   }
   if(show){ $("controls").html= (p.chips<10?`<button class="btn go" data-act="rebuy">Recomprar ${fmt(T.buyIn)}</button>`:"")+`<div class="waiting">Siguiente mano en unos segundos</div>`; return; }
@@ -1507,7 +1525,8 @@ function onBarClick(e){
   const act=a.dataset.act;
   if(act==="force") mesaDo(T=>{ if(T.g.phase==="bet"&&Object.keys(T.g.bets).length){ GAMES[T.game].deal(T); return true; } return false; });
   else if(act==="skip"){ const k=ST.T.g.k; mesaDo(T=>T.g.k===k && (T.game==="bj"?BJ.skip(T):PK.skip(T))); }
-  else if(act==="fillbots"){ mesaDo(T=>{ let n=0; while(seatsUsed(T)<MAXT && addBot(T)) n++; return n>0; }); }
+  else if(act==="fillbots"||act==="fillpros"){ const pro=act==="fillpros"; mesaDo(T=>{ let n=0; while(seatsUsed(T)<MAXT && addBot(T,pro)) n++; return n>0; }); }
+  else if(act==="addpro"){ const want=seated(ST.T).filter(id=>ST.T.players[id].bot).length+1; mesaDo(T=>seated(T).filter(id=>T.players[id].bot).length<want && addBot(T,true)); }
   else if(act==="addbot"){ const want=seated(ST.T).filter(id=>ST.T.players[id].bot).length+1; mesaDo(T=>seated(T).filter(id=>T.players[id].bot).length<want && addBot(T)); }
   else if(act==="rmbot"){ const want=seated(ST.T).filter(id=>ST.T.players[id].bot).length-1; mesaDo(T=>seated(T).filter(id=>T.players[id].bot).length>want && removeBot(T)); }
   else if(act==="leave"){ if(inHand(ST.T,ST.uid)){ toast("Termina la mano antes de dejar tu lugar"); return; } sendAct("leave",{}); closeMesa(); toast("Dejaste tu lugar; tus fichas se guardan si regresas"); }
@@ -2816,4 +2835,164 @@ window.L2={chipURL,betChip,betChipURL,syncChip,paintIcons,repaintAll};
       const os=actx.createOscillator(), g=actx.createGain(); os.type="sine"; os.frequency.value=180; g.gain.setValueAtTime(0.12,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.08); os.connect(g); g.connect(o); os.start(t); os.stop(t+0.1);
     }catch(e){} }
   };
+})();
+
+// ================= Bots PRO: juegan con rangos, posición, probabilidades reales y se adaptan a cómo juegas =================
+// Inspirados en el estilo general de jugadores profesionales (no son ellos, sólo la forma de jugar).
+const PRO=(function(){
+  const RK="23456789TJQKA", ST="SHDC";
+  // --- tabla de manos iniciales (169 tipos) ordenadas de mejor a peor, con % acumulado de combinaciones ---
+  const PCT={};
+  (function(){
+    const v=r=>r===14?10:r===13?8:r===12?7:r===11?6:r/2, L=[];
+    for(let a=14;a>=2;a--) for(let b=a;b>=2;b--) for(const su of (a===b?[0]:[1,0])){
+      let s;
+      if(a===b) s=Math.max(5,v(a)*2)+(a>=11?0.5:0);
+      else { s=v(a)+(su?2:0); const gap=a-b-1; s-= gap===0?0:gap===1?1:gap===2?2:gap===3?4:5; if(gap<=1&&a<12) s+=1; }
+      s+= (a*15+b)/2000;
+      L.push({k:RK[a-2]+RK[b-2]+(a===b?"":su?"s":"o"), s, n:a===b?6:su?4:12});
+    }
+    L.sort((x,y)=>y.s-x.s); let acc=0; L.forEach(h=>{ PCT[h.k]=(acc+h.n/2)/1326; acc+=h.n; });
+  })();
+  const hk=h=>{ const a=RV(h[0]), b=RV(h[1]); const hi=Math.max(a,b), lo=Math.min(a,b); return RK[hi-2]+RK[lo-2]+(a===b?"":h[0][1]===h[1][1]?"s":"o"); };
+  const pct=h=>PCT[hk(h)];
+  // --- probabilidad de ganar (Monte Carlo) contra los rangos que se estiman de cada rival ---
+  function equity(hole,board,widths,iters){
+    const used=new Set(hole.concat(board)), deck=[]; for(const r of RK) for(const s of ST){ const c=r+s; if(!used.has(c)) deck.push(c); }
+    let win=0;
+    for(let it=0;it<iters;it++){
+      const d=deck.slice(); let n=d.length;
+      const take=()=>{ const i=Math.floor(Math.random()*n); const c=d[i]; d[i]=d[--n]; return c; };
+      const opp=[];
+      for(const w of widths){
+        let h=null;
+        for(let t=0;t<14;t++){ const i=Math.floor(Math.random()*n); let j=Math.floor(Math.random()*(n-1)); if(j>=i) j++;
+          const cand=[d[i],d[j]]; if(t===13||pct(cand)<=w){ h=cand; const hi=Math.max(i,j), lo=Math.min(i,j); d[hi]=d[--n]; d[lo]=d[--n]; break; } }
+        opp.push(h);
+      }
+      const bd=board.slice(); while(bd.length<5) bd.push(take());
+      const me=eval7(hole.concat(bd)); let best=1, ties=0;
+      for(const h of opp){ const c=cmpEv(me,eval7(h.concat(bd))); if(c<0){ best=0; break; } if(c===0) ties++; }
+      if(best) win+= 1/(1+ties);
+    }
+    return win/iters;
+  }
+  // --- proyectos: cuántas cartas mejoran a color o escalera ---
+  function draws(hole,board){
+    const all=hole.concat(board), suits={}; all.forEach(c=>suits[c[1]]=(suits[c[1]]||0)+1);
+    const fd=hole.some(c=>suits[c[1]]===4) ? 9 : 0;
+    const rv=[...new Set(all.map(RV))]; if(rv.includes(14)) rv.push(1);
+    let sd=0; for(let lo=1;lo<=10;lo++){ let k=0; for(let x=lo;x<lo+5;x++) if(rv.includes(x)) k++; if(k===4) sd=Math.max(sd, (rv.includes(lo-1)||rv.includes(lo+5))?8:4); }
+    return {fd, sd, outs: Math.min(15, fd+sd), strong: fd+sd>=8};
+  }
+  // --- lo que el bot recuerda de cómo juega cada rival en esta mesa ---
+  function stats(T,id){ const st=(T.pks||{})[id]||{}; const h=st.h||0;
+    const vpip = h>=8 ? st.vp/h : 0.32, pfr = h>=8 ? st.pf/h : 0.16;
+    const foldToBet = (st.fb||0)>=6 ? st.f/st.fb : 0.42;
+    const aggr = ((st.b||0)+(st.c||0))>=8 ? st.b/((st.b||0)+(st.c||0)) : 0.35;
+    return {vpip:Math.max(0.08,Math.min(0.95,vpip)), pfr:Math.max(0.04,Math.min(0.8,pfr)), foldToBet, aggr, h}; }
+  // qué tan ancho es el rango de un rival según lo que ha hecho en esta mano
+  function width(T,id){
+    const g=T.g, s=g.ps[id], st=stats(T,id);
+    let w = s.pr>=2 ? st.pfr*0.35 : s.pr===1 ? st.pfr*(g.nrp>=2?0.6:1.1) : s.vpc ? Math.min(0.9, st.vpip*1.1) : 1;
+    const post=(s.ag||0)-(s.pr||0);
+    for(let i=0;i<post;i++) w*= (0.62 + st.aggr*0.3);    // cada apuesta después del flop lo hace más fuerte (menos si es muy agresivo)
+    return Math.max(0.02,Math.min(1,w));
+  }
+  // posición: cuántos jugadores hablan después de mí en el flop (0 = el botón)
+  function after(T,id){ const g=T.g, ids=PK.ids(T).filter(x=>!g.ps[x].fold); const order=[]; let x=g.btn;
+    for(let i=0;i<PK.ids(T).length;i++){ x=PK.nextOf(PK.ids(T),x); if(ids.includes(x)) order.push(x); }
+    return order.length-1-order.indexOf(id); }
+
+  function decide(T,id,sty){
+    const g=T.g, s=g.ps[id], p=T.players[id], street=g.board.length;
+    const toCall=r2(g.cur-s.bet), pot=PK.pot(g), stack=p.chips, bb=g.bb;
+    const live=PK.ids(T).filter(x=>x!==id && !g.ps[x].fold);
+    const maxTo=r2(s.bet+stack);
+    const R=Math.random();
+    const to=x=>{ let v=Math.round(Math.max(g.cur+g.minR, x)); if(v>=maxTo*0.8) return {m:"allin"}; return {m:"raise",to:v}; };
+    const call=()=> toCall>0 ? (toCall>=stack ? {m:"allin"} : {m:"call"}) : {m:"check"};
+    const fold=()=> toCall>0 ? {m:"fold"} : {m:"check"};
+    // explotar: si los rivales se retiran mucho, bluffea más; si pagan todo, bluffea menos y apuesta más por valor
+    const opp = live.map(x=>stats(T,x)); const fr = opp.length ? opp.reduce((a,o)=>a+o.foldToBet,0)/opp.length : 0.42;
+    const ad = sty.adapt||1, bluffK = Math.max(0.2, 1 + (fr-0.42)*2.2*ad), thin = fr<0.3 ? 0.05*ad : 0;
+    const effBB = Math.min(stack+s.bet, Math.max(...live.map(x=>T.players[x].chips+g.ps[x].bet),0))/bb;
+
+    // ---------- ANTES DEL FLOP ----------
+    if(!street){
+      const h=pct(s.hole), k=after(T,id), n=live.length+1, nr=g.nrp||0;
+      const isBB = id===g.bbId, isSB = id===g.sbId;
+      let openW = n<=2 ? 0.62 : isSB ? 0.36 : [0.44,0.27,0.2,0.16,0.13,0.11][Math.min(k,5)];
+      openW = Math.min(0.85, openW*sty.loose);
+      // pila corta: todo o nada
+      if(effBB<=13){
+        if(nr===0) return h <= Math.min(0.6, (0.1+ (14-effBB)*0.025)*sty.loose*(k<=1?1.6:1)) ? {m:"allin"} : (toCall===0?{m:"check"}:{m:"fold"});
+        return h <= (toCall>=stack*0.5 ? 0.08 : 0.12)*sty.loose ? {m:"allin"} : fold();
+      }
+      if(nr===0){                                         // nadie ha subido
+        const limpers = live.filter(x=>g.ps[x].bet>=bb && x!==g.bbId).length;
+        if(isBB && toCall===0) return h<=0.22*sty.loose && R<0.7 ? to(bb*(3.5+limpers)) : {m:"check"};
+        if(h<=openW) return to(bb*(n<=2?2.2:2.5) + limpers*bb);
+        if(isSB && toCall<=bb/2 && h<=0.55 && R<0.25) return call();
+        return fold();
+      }
+      const rw = Math.max(...live.filter(x=>g.ps[x].pr).map(x=>width(T,x)), 0.05);
+      if(nr===1){                                         // me subieron una vez
+        const ip = k<=1 && !isBB && !isSB;
+        if(h <= Math.max(0.03, rw*0.28)) return to(g.cur*(ip?3:3.6));                       // 3-bet de valor
+        const blufBand = h>0.13 && h<0.3 && (s.hole[0][1]===s.hole[1][1]) && R < 0.18*sty.b3*bluffK;
+        if(blufBand && stack>g.cur*8) return to(g.cur*(ip?3:3.6));                          // 3-bet de bluff con manos que juegan bien
+        const callW = isBB ? Math.min(0.6, rw*1.45) : rw*(ip?0.85:0.65);
+        const priceOk = toCall <= stack*0.12 || h<=rw*0.5;
+        if(h<=callW && priceOk) return call();
+        return fold();
+      }
+      // 3-bet o más
+      if(h<=0.026) return nr>=3 || stack<=g.cur*3 ? {m:"allin"} : to(g.cur*2.3);
+      if(h<=0.055 && toCall<=stack*0.35) return call();
+      if(nr===2 && h>0.055 && h<0.2 && s.hole.some(c=>c[0]==="A") && s.hole[0][1]===s.hole[1][1] && R<0.12*sty.b3) return to(g.cur*2.3);   // 4-bet bluff
+      return fold();
+    }
+
+    // ---------- DESPUÉS DEL FLOP ----------
+    const widths = live.map(x=>width(T,x));
+    const e = equity(s.hole, g.board, widths, live.length>3?180:260);
+    const dr = street<5 ? draws(s.hole,g.board) : {outs:0,strong:false};
+    const myPfa = g.pfa===id, heads = live.length===1;
+    const ipNow = after(T,id)===0;
+    if(toCall===0){
+      // por valor
+      if(e >= 0.72-thin){
+        if(street<5 && e>0.88 && R<sty.trap && !ipNow) return {m:"check"};                // se hace el débil para atrapar
+        const f = street===5 && e>0.9 && R<sty.over ? 1.25 : (0.5+R*0.3)*(sty.big||1);
+        return to(pot*f);
+      }
+      // apuesta de continuación del que subió antes del flop
+      if(myPfa && !s.cb && street===3 && R < sty.cb*(heads?1:0.55)*Math.min(1.3,bluffK)){ s.cb=1; return to(pot*(heads?0.33:0.5)); }
+      // semibluff con proyecto
+      if(dr.strong && R<0.45*sty.aggr) return to(pot*(0.55+R*0.2));
+      // bluff en el river con lo que no ligó (pocas veces, más si los rivales se retiran mucho)
+      if(street===5 && e<0.2 && heads && R < 0.22*sty.bluff*bluffK) { s.bl=true; return to(pot*0.75); }
+      if(street===4 && s.cb && e<0.35 && dr.outs>=4 && R<0.4*sty.bluff*bluffK){ s.bl=true; return to(pot*0.6); }   // segundo barril
+      return {m:"check"};
+    }
+    const need = toCall/(pot+toCall);
+    const big = toCall > pot*0.9;
+    const implied = street<5 && dr.outs>=8 ? 0.06 : 0;
+    // subir por valor
+    if(e >= (street===5?0.86:0.78) - thin && stack>toCall){
+      if(R < 0.75*sty.aggr+0.2) return to(g.cur*(2.6+R*0.6) + (pot-toCall)*0.3);
+      return call();
+    }
+    // semibluff: subir con proyecto fuerte
+    if(dr.strong && street===3 && toCall<stack*0.25 && R<0.3*sty.aggr*bluffK) return to(g.cur*3);
+    // check-raise de bluff (raro)
+    if(heads && !ipNow && street===3 && e<0.3 && toCall<=pot*0.5 && R<0.06*sty.bluff*bluffK){ s.bl=true; return to(g.cur*3.2); }
+    // pagar si la probabilidad alcanza (más estricto contra rivales pasivos, más flojo contra los que bluffean)
+    const oa = opp.length ? Math.max(...opp.map(o=>o.aggr)) : 0.35;
+    const margin = (sty.tight||0) + (oa<0.25?0.06:oa>0.55?-0.05:0) + (big?0.03:0);
+    if(e + implied >= need + margin) return call();
+    return fold();
+  }
+  return {decide, pct, equity};
 })();
